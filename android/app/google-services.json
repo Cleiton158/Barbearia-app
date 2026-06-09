@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1047375604138",
+    "project_id": "barbearia-app7",
+    "storage_bucket": "barbearia-app7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1047375604138:android:cc471da64c004ba4d563d3",
+        "android_client_info": {
+          "package_name": "com.example.barbearia_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBfHFq9KMecWix8oj9TrIcPoFD5wVnwwYU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
