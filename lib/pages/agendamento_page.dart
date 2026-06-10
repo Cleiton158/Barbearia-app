@@ -16,6 +16,23 @@ class _AgendamentoPageState extends State<AgendamentoPage> {
   DateTime? dataSelecionada;
 
   bool carregando = false;
+  bool carregandoHorarios = false;
+
+  final List<String> todosHorarios = [
+    '09:00',
+    '10:00',
+    '11:00',
+    '14:00',
+    '15:00',
+  ];
+
+  List<String> horariosDisponiveis = [
+    '09:00',
+    '10:00',
+    '11:00',
+    '14:00',
+    '15:00',
+  ];
 
   Future<void> escolherData() async {
     final data = await showDatePicker(
@@ -28,7 +45,57 @@ class _AgendamentoPageState extends State<AgendamentoPage> {
     if (data != null) {
       setState(() {
         dataSelecionada = data;
+        horario = null;
       });
+
+      await buscarHorariosDisponiveis();
+    }
+  }
+
+  Future<void> buscarHorariosDisponiveis() async {
+    if (barbeiro == null || dataSelecionada == null) {
+      setState(() {
+        horariosDisponiveis = todosHorarios;
+      });
+      return;
+    }
+
+    try {
+      setState(() {
+        carregandoHorarios = true;
+      });
+
+      final dataTexto =
+          '${dataSelecionada!.day}/${dataSelecionada!.month}/${dataSelecionada!.year}';
+
+      final agendamentos = await FirebaseFirestore.instance
+          .collection('agendamentos')
+          .where('barbeiro', isEqualTo: barbeiro)
+          .where('dataTexto', isEqualTo: dataTexto)
+          .get();
+
+      final horariosOcupados = agendamentos.docs
+          .where((doc) => doc['status'] != 'Cancelado')
+          .map((doc) => doc['horario'].toString())
+          .toList();
+
+      setState(() {
+        horariosDisponiveis = todosHorarios
+            .where((hora) => !horariosOcupados.contains(hora))
+            .toList();
+
+        if (!horariosDisponiveis.contains(horario)) {
+          horario = null;
+        }
+      });
+    } catch (e) {
+      mostrarMensagem('Erro ao buscar horários disponíveis.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          carregandoHorarios = false;
+        });
+      }
     }
   }
 
@@ -53,6 +120,26 @@ class _AgendamentoPageState extends State<AgendamentoPage> {
         carregando = true;
       });
 
+      final dataTexto =
+          '${dataSelecionada!.day}/${dataSelecionada!.month}/${dataSelecionada!.year}';
+
+      final conflito = await FirebaseFirestore.instance
+          .collection('agendamentos')
+          .where('barbeiro', isEqualTo: barbeiro)
+          .where('dataTexto', isEqualTo: dataTexto)
+          .where('horario', isEqualTo: horario)
+          .get();
+
+      final existeConflito = conflito.docs.any(
+        (doc) => doc['status'] != 'Cancelado',
+      );
+
+      if (existeConflito) {
+        mostrarMensagem('Este horário já está ocupado.');
+        await buscarHorariosDisponiveis();
+        return;
+      }
+
       final dadosUsuario = await FirebaseFirestore.instance
           .collection('usuarios')
           .doc(usuarioAtual.uid)
@@ -66,8 +153,7 @@ class _AgendamentoPageState extends State<AgendamentoPage> {
         'barbeiro': barbeiro,
         'servico': servico,
         'data': Timestamp.fromDate(dataSelecionada!),
-        'dataTexto':
-            '${dataSelecionada!.day}/${dataSelecionada!.month}/${dataSelecionada!.year}',
+        'dataTexto': dataTexto,
         'horario': horario,
         'status': 'Agendado',
         'criadoEm': Timestamp.now(),
@@ -80,6 +166,7 @@ class _AgendamentoPageState extends State<AgendamentoPage> {
         servico = null;
         horario = null;
         dataSelecionada = null;
+        horariosDisponiveis = todosHorarios;
       });
     } catch (e) {
       mostrarMensagem('Erro ao salvar agendamento.');
@@ -157,10 +244,13 @@ class _AgendamentoPageState extends State<AgendamentoPage> {
                     child: Text('Carlos'),
                   ),
                 ],
-                onChanged: (value) {
+                onChanged: (value) async {
                   setState(() {
                     barbeiro = value;
+                    horario = null;
                   });
+
+                  await buscarHorariosDisponiveis();
                 },
               ),
 
@@ -218,42 +308,42 @@ class _AgendamentoPageState extends State<AgendamentoPage> {
 
               const SizedBox(height: 16),
 
-              DropdownButtonFormField<String>(
-                dropdownColor: const Color(0xFF1F1F1F),
-                value: horario,
-                style: const TextStyle(color: Colors.white),
-                decoration: campoDecoracao(
-                  'Horário',
-                  Icons.access_time,
+              carregandoHorarios
+                  ? const CircularProgressIndicator(
+                      color: Color(0xFFD4AF37),
+                    )
+                  : DropdownButtonFormField<String>(
+                      dropdownColor: const Color(0xFF1F1F1F),
+                      value: horario,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: campoDecoracao(
+                        'Horário',
+                        Icons.access_time,
+                      ),
+                      items: horariosDisponiveis.map((hora) {
+                        return DropdownMenuItem(
+                          value: hora,
+                          child: Text(hora),
+                        );
+                      }).toList(),
+                      onChanged: horariosDisponiveis.isEmpty
+                          ? null
+                          : (value) {
+                              setState(() {
+                                horario = value;
+                              });
+                            },
+                    ),
+
+              if (horariosDisponiveis.isEmpty && !carregandoHorarios)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Não há horários disponíveis para este barbeiro nesta data.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.redAccent),
+                  ),
                 ),
-                items: const [
-                  DropdownMenuItem(
-                    value: '09:00',
-                    child: Text('09:00'),
-                  ),
-                  DropdownMenuItem(
-                    value: '10:00',
-                    child: Text('10:00'),
-                  ),
-                  DropdownMenuItem(
-                    value: '11:00',
-                    child: Text('11:00'),
-                  ),
-                  DropdownMenuItem(
-                    value: '14:00',
-                    child: Text('14:00'),
-                  ),
-                  DropdownMenuItem(
-                    value: '15:00',
-                    child: Text('15:00'),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    horario = value;
-                  });
-                },
-              ),
 
               const SizedBox(height: 30),
 

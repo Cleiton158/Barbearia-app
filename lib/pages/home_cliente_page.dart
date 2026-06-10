@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import 'login_page.dart';
 import 'agendamento_page.dart';
 import 'meus_agendamentos_page.dart';
 import 'perfil_cliente_page.dart';
@@ -6,6 +9,20 @@ import 'servicos_page.dart';
 
 class HomeClientePage extends StatelessWidget {
   const HomeClientePage({super.key});
+
+  Future<void> sair(BuildContext context) async {
+    await FirebaseAuth.instance.signOut();
+
+    if (context.mounted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const LoginPage(),
+        ),
+        (route) => false,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,13 +33,19 @@ class HomeClientePage extends StatelessWidget {
         backgroundColor: Colors.black,
         foregroundColor: const Color(0xFFD4AF37),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sair',
+            onPressed: () => sair(context),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             const SizedBox(height: 20),
-
             const Text(
               'Bem-vindo!',
               style: TextStyle(
@@ -31,9 +54,7 @@ class HomeClientePage extends StatelessWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 30),
-
             _MenuCard(
               icon: Icons.calendar_month,
               title: 'Agendar Horário',
@@ -47,9 +68,7 @@ class HomeClientePage extends StatelessWidget {
                 );
               },
             ),
-
             const SizedBox(height: 16),
-
             _MenuCard(
               icon: Icons.content_cut,
               title: 'Serviços',
@@ -63,9 +82,7 @@ class HomeClientePage extends StatelessWidget {
                 );
               },
             ),
-
             const SizedBox(height: 16),
-
             _MenuCard(
               icon: Icons.history,
               title: 'Meus Agendamentos',
@@ -79,9 +96,7 @@ class HomeClientePage extends StatelessWidget {
                 );
               },
             ),
-
             const SizedBox(height: 16),
-
             _MenuCard(
               icon: Icons.person,
               title: 'Meu Perfil',

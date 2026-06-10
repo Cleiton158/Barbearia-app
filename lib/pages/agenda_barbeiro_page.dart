@@ -4,13 +4,32 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class AgendaBarbeiroPage extends StatelessWidget {
   const AgendaBarbeiroPage({super.key});
 
-  Future<void> atualizarStatus(String id, String novoStatus) async {
+  Future<void> atualizarStatus(
+    BuildContext context,
+    String id,
+    String novoStatus,
+  ) async {
     await FirebaseFirestore.instance
         .collection('agendamentos')
         .doc(id)
         .update({
       'status': novoStatus,
     });
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Status atualizado para $novoStatus.'),
+        ),
+      );
+    }
+  }
+
+  Color corStatus(String status) {
+    if (status == 'Confirmado') return Colors.greenAccent;
+    if (status == 'Cancelado') return Colors.redAccent;
+    if (status == 'Concluído') return Colors.blueAccent;
+    return const Color(0xFFD4AF37);
   }
 
   @override
@@ -26,6 +45,7 @@ class AgendaBarbeiroPage extends StatelessWidget {
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection('agendamentos')
+            .orderBy('data')
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -68,7 +88,10 @@ class AgendaBarbeiroPage extends StatelessWidget {
               final barbeiro = dados['barbeiro'] ?? '';
               final dataTexto = dados['dataTexto'] ?? '';
               final horario = dados['horario'] ?? '';
-              final status = dados['status'] ?? '';
+              final status = dados['status'] ?? 'Agendado';
+
+              final mostrarAcoes =
+                  status != 'Cancelado' && status != 'Concluído';
 
               return Card(
                 color: const Color(0xFF1F1F1F),
@@ -77,69 +100,126 @@ class AgendaBarbeiroPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ListTile(
+                        contentPadding: EdgeInsets.zero,
                         leading: const Icon(
                           Icons.schedule,
                           color: Color(0xFFD4AF37),
+                          size: 34,
                         ),
                         title: Text(
                           '$dataTexto às $horario',
                           style: const TextStyle(
                             color: Color(0xFFD4AF37),
                             fontWeight: FontWeight.bold,
+                            fontSize: 17,
                           ),
                         ),
-                        subtitle: Text(
-                          'Cliente: $cliente\nBarbeiro: $barbeiro\nServiço: $servico\nStatus: $status',
-                          style: const TextStyle(color: Colors.white70),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Cliente: $cliente\nBarbeiro: $barbeiro\nServiço: $servico',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              height: 1.4,
+                            ),
+                          ),
                         ),
                       ),
 
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
 
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFD4AF37),
-                                foregroundColor: Colors.black,
-                              ),
-                              onPressed: () {
-                                atualizarStatus(
-                                  documento.id,
-                                  'Confirmado',
-                                );
-                              },
-                              child: const Text('Confirmar'),
-                            ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: corStatus(status).withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: corStatus(status),
                           ),
+                        ),
+                        child: Text(
+                          status,
+                          style: TextStyle(
+                            color: corStatus(status),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
 
-                          const SizedBox(width: 10),
+                      if (mostrarAcoes) ...[
+                        const SizedBox(height: 14),
 
-                          Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.redAccent,
-                                side: const BorderSide(
-                                  color: Colors.redAccent,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      const Color(0xFFD4AF37),
+                                  foregroundColor: Colors.black,
                                 ),
+                                onPressed: () {
+                                  atualizarStatus(
+                                    context,
+                                    documento.id,
+                                    'Confirmado',
+                                  );
+                                },
+                                child: const Text('Confirmar'),
                               ),
-                              onPressed: () {
-                                atualizarStatus(
-                                  documento.id,
-                                  'Cancelado',
-                                );
-                              },
-                              child: const Text('Cancelar'),
                             ),
+
+                            const SizedBox(width: 10),
+
+                            Expanded(
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.blueAccent,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () {
+                                  atualizarStatus(
+                                    context,
+                                    documento.id,
+                                    'Concluído',
+                                  );
+                                },
+                                child: const Text('Concluir'),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.redAccent,
+                              side: const BorderSide(
+                                color: Colors.redAccent,
+                              ),
+                            ),
+                            onPressed: () {
+                              atualizarStatus(
+                                context,
+                                documento.id,
+                                'Cancelado',
+                              );
+                            },
+                            child: const Text('Cancelar'),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
